@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Lab 2: SQL Injection Prevention</title>
+  <style>
+    body { 
+      font-family: Arial, sans-serif; 
+      max-width: 800px; 
+      margin: 40px auto; 
+      background: #f7f7f7; 
+      padding: 20px; 
+    }
+    h1 { text-align: center; }
+    .form-container { 
+      background: #fff; 
+      padding: 20px; 
+      border-radius: 8px; 
+      box-shadow: 0 2px 8px #0001; 
+      margin-bottom: 20px; 
+    }
+    .form-group { margin-bottom: 15px; }
+    label { display: block; margin-bottom: 5px; font-weight: bold; }
+    input { 
+      width: 100%; 
+      padding: 8px; 
+      border: 1px solid #ccc; 
+      border-radius: 4px; 
+      box-sizing: border-box; 
+    }
+    .buttons { text-align: center; margin-top: 20px; }
+    button { 
+      padding: 12px 24px; 
+      border: none; 
+      border-radius: 6px; 
+      font-size: 16px; 
+      margin: 0 10px; 
+      cursor: pointer; 
+      font-weight: bold; 
+    }
+    .vulnerable { background: #ffdddd; color: #c82333; }
+    .secure { background: #ddffdd; color: #218838; }
+    .result { 
+      background: #fff; 
+      padding: 16px; 
+      border-radius: 8px; 
+      box-shadow: 0 2px 8px #0001; 
+      margin-top: 20px; 
+    }
+    .error { color: #c82333; background: #f8d7da; padding: 10px; border-radius: 4px; margin: 10px 0; }
+    .success { color: #218838; background: #d4edda; padding: 10px; border-radius: 4px; margin: 10px 0; }
+    .warning { color: #856404; background: #fff3cd; padding: 10px; border-radius: 4px; margin: 10px 0; }
+    code { background: #eee; padding: 2px 6px; border-radius: 3px; font-family: monospace; }
+    .user-item { 
+      border: 1px solid #ddd; 
+      padding: 10px; 
+      margin: 10px 0; 
+      border-radius: 4px; 
+      background: #f9f9f9;
+    }
+    .danger { color: #c82333; font-weight: bold; }
+    .safe { color: #218838; font-weight: bold; }
+    .info-box {
+      background: #e7f3ff; 
+      padding: 15px; 
+      border-radius: 8px; 
+      border-left: 4px solid #007bff; 
+      margin-bottom: 20px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Lab 2: SQL Injection Prevention</h1>
+  
+  <div class="info-box">
+    <h3>📋 ข้อมูลตัวอย่างในฐานข้อมูล</h3>
+    <p><strong>Users:</strong> alice, bob, charlie, admin, test</p>
+    <p><strong>Emails:</strong> alice@example.com, bob@example.com, charlie@example.com, admin@example.com, test@example.com</p>
+  </div>
+  
+  <div class="form-container">
+    <h2>ค้นหาผู้ใช้</h2>
+    <form id="search-form">
+      <div class="form-group">
+        <label for="username">Username:</label>
+        <input type="text" id="username" name="username" placeholder="Enter username to search" required>
+      </div>
+      
+      <div class="buttons">
+        <button type="button" class="vulnerable" id="vulnerable-btn">❌ Vulnerable Search</button>
+        <button type="button" class="secure" id="secure-btn">✅ Secure Search</button>
+      </div>
+    </form>
+  </div>
+  
+  <div id="result"></div>
+  
+  <div class="info-box">
+    <h3>🧪 ตัวอย่างการทดสอบ SQL Injection</h3>
+    <p><strong>1. Basic SQL Injection:</strong></p>
+    <code>' OR 1=1 --</code>
+    <p><strong>2. Union Attack:</strong></p>
+    <code>' UNION SELECT * FROM users --</code>
+    <p><strong>3. Comment Attack:</strong></p>
+    <code>'/*</code>
+    <p><strong>4. Boolean Attack:</strong></p>
+    <code>' OR '1'='1</code>
+    <p><strong>5. Drop Table Attack:</strong></p>
+    <code>'; DROP TABLE users; --</code>
+  </div>
+
+  <script>
+    // Mock database - simulate a real database
+    const mockDatabase = [
+      { id: 1, username: 'alice', email: 'alice@example.com' },
+      { id: 2, username: 'bob', email: 'bob@example.com' },
+      { id: 3, username: 'charlie', email: 'charlie@example.com' },
+      { id: 4, username: 'admin', email: 'admin@example.com' },
+      { id: 5, username: 'test', email: 'test@example.com' }
+    ];
+    
+    const form = document.getElementById('search-form');
+    const resultDiv = document.getElementById('result');
+    
+    document.getElementById('vulnerable-btn').onclick = function() {
+      search('vulnerable');
+    };
+    
+    document.getElementById('secure-btn').onclick = function() {
+      search('secure');
+    };
+    
+    // Vulnerable search function (simulates SQL injection)
+    function vulnerableSearch(username) {
+      // Simulate vulnerable SQL query construction
+      const query = `SELECT * FROM users WHERE username = '${username}'`;
+      
+      // Simulate what happens with SQL injection
+      if (username.includes("' OR 1=1") || 
+          username.includes("' OR '1'='1") ||
+          username.includes("' UNION") ||
+          username.includes("'/*") ||
+          username.includes("'; DROP")) {
+        // SQL injection successful - return all users
+        return {
+          query: query,
+          users: mockDatabase,
+          injectionDetected: true
+        };
+      }
+      
+      // Normal search
+      const users = mockDatabase.filter(user => user.username === username);
+      return {
+        query: query,
+        users: users,
+        injectionDetected: false
+      };
+    }
+    
+    // Secure search function (simulates parameterized queries)
+    function secureSearch(username) {
+      // Simulate parameterized query
+      const query = "SELECT * FROM users WHERE username = ?";
+      
+      // Parameterized queries prevent SQL injection
+      const users = mockDatabase.filter(user => user.username === username);
+      
+      return {
+        query: query + ` (parameter: '${username}')`,
+        users: users,
+        injectionDetected: false
+      };
+    }
+    
+    function search(mode) {
+      const username = document.getElementById('username').value.trim();
+      
+      if (!username) {
+        resultDiv.innerHTML = '<div class="error">กรุณากรอก username</div>';
+        return;
+      }
+      
+      let result;
+      if (mode === 'vulnerable') {
+        result = vulnerableSearch(username);
+      } else {
+        result = secureSearch(username);
+      }
+      
+      displayResult(result, mode);
+    }
+    
+    function displayResult(result, mode) {
+      let html = `<div class="result">`;
+      
+      // Show the simulated SQL query
+      html += `<h4>Simulated SQL Query:</h4>`;
+      html += `<code>${result.query}</code>`;
+      
+      // Show results
+      html += `<h4>ผลลัพธ์:</h4>`;
+      if (result.users.length > 0) {
+        result.users.forEach(user => {
+          html += `<div class="user-item">`;
+          html += `<p><strong>ID:</strong> ${user.id}</p>`;
+          html += `<p><strong>Username:</strong> ${user.username}</p>`;
+          html += `<p><strong>Email:</strong> ${user.email}</p>`;
+          html += `</div>`;
+        });
+      } else {
+        html += `<p>ไม่พบข้อมูล</p>`;
+      }
+      
+      // Show security status
+      if (mode === 'vulnerable') {
+        if (result.injectionDetected) {
+          html += `<div class="danger">❌ VULNERABLE: SQL Injection successful! All users exposed.</div>`;
+          html += `<div class="warning">⚠️ This demonstrates the danger of SQL injection attacks.</div>`;
+        } else {
+          html += `<div class="danger">❌ VULNERABLE: No validation/sanitization</div>`;
+        }
+      } else {
+        html += `<div class="safe">✅ SECURE: SQL Injection prevented by parameterized queries</div>`;
+        html += `<div class="success">🛡️ Only exact username matches are returned.</div>`;
+      }
+      
+      html += `</div>`;
+      resultDiv.innerHTML = html;
+    }
+    
+    // Add some helpful examples
+    function showExample(example) {
+      document.getElementById('username').value = example;
+    }
+    
+    // Add click handlers for examples
+    document.addEventListener('DOMContentLoaded', function() {
+      const examples = document.querySelectorAll('code');
+      examples.forEach(example => {
+        example.style.cursor = 'pointer';
+        example.title = 'Click to try this example';
+        example.onclick = function() {
+          showExample(this.textContent);
+        };
+      });
+    });
+  </script>
+</body>
+</html>
